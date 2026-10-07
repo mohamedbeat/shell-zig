@@ -28,7 +28,6 @@ pub fn main(init: std.process.Init) !void {
             // find binary
             var cmd_it = std.mem.tokenizeScalar(u8, command.?, ' ');
             const binary = cmd_it.next();
-            const rest = cmd_it.rest();
             if (binary == null) {
                 continue;
             }
@@ -38,8 +37,14 @@ pub fn main(init: std.process.Init) !void {
                 continue;
             };
 
+            var argv = std.ArrayList([]const u8);
+            try argv.append(allocator, path);
+            while (cmd_it.next()) |item| {
+                argv.append(allocator, item);
+            }
+
             // execute it
-            const res = std.process.run(allocator, io, .{ .argv = &.{ path, rest } }) catch |e| {
+            const res = std.process.run(allocator, io, .{ .argv = argv }) catch |e| {
                 try stdout.interface.print("Failed to run {s}: {s} \n", .{ binary.?, @errorName(e) });
                 return;
             };
