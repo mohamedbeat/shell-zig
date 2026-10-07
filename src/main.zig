@@ -36,7 +36,6 @@ pub fn main(init: std.process.Init) !void {
                 continue;
             };
             var found_path: ?[]const u8 = null;
-
             var paths = std.mem.splitScalar(u8, path, ':');
             while (paths.next()) |p| {
                 const exec_path = std.fmt.allocPrint(allocator, "{s}/{s}", .{ p, arg }) catch {
@@ -46,9 +45,16 @@ pub fn main(init: std.process.Init) !void {
                 const file = std.Io.Dir.openFileAbsolute(io, exec_path, .{}) catch null;
 
                 if (file) |f| {
-                    f.close(io);
-                    found_path = p;
-                    break;
+                    defer f.close(io);
+
+                    const stats = file.?.stat(io) catch {
+                        continue;
+                    };
+
+                    if (stats.permissions.toMode() & 0o111 != 0) {
+                        found_path = p;
+                        break;
+                    }
                 }
             }
 
