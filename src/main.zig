@@ -53,7 +53,7 @@ pub fn main(init: std.process.Init) !void {
             }
 
             if (found_path != null) {
-                try stdout.interface.print("{s} is {s}\n", .{ arg, found_path.? });
+                try stdout.interface.print("{s} is {s}/{s}\n", .{ arg, found_path.?, arg });
             } else {
                 try stdout.interface.print("{s}: not found\n", .{arg});
             }
