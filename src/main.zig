@@ -32,13 +32,13 @@ pub fn main(init: std.process.Init) !void {
                 continue;
             }
 
-            const path = typ_command.resolveBinary(io, allocator, envs, binary.?) orelse {
+            _ = typ_command.resolveBinary(io, allocator, envs, binary.?) orelse {
                 try stdout.interface.print("{s}: command not found\n", .{binary.?});
                 continue;
             };
 
             var argv: std.ArrayList([]const u8) = .empty;
-            try argv.append(allocator, path);
+            try argv.append(allocator, binary.?);
             while (cmd_it.next()) |item| {
                 try argv.append(allocator, item);
             }
