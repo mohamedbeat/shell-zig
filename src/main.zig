@@ -37,25 +37,17 @@ pub fn main(init: std.process.Init) !void {
                 continue;
             };
 
-            var argv = std.ArrayList([]const u8);
+            var argv: std.ArrayList([]const u8) = .empty;
             try argv.append(allocator, path);
             while (cmd_it.next()) |item| {
-                argv.append(allocator, item);
+                try argv.append(allocator, item);
             }
 
-            // execute it
-            const res = std.process.run(allocator, io, .{ .argv = argv }) catch |e| {
-                try stdout.interface.print("Failed to run {s}: {s} \n", .{ binary.?, @errorName(e) });
-                return;
+            var child = std.process.spawn(io, .{ .argv = argv.items }) catch |e| {
+                try stdout.interface.print("Failed to run {s}: {s}\n", .{ binary.?, @errorName(e) });
+                continue;
             };
-
-            if (res.stdout.len != 0) {
-                try stdout.interface.print("{s}\n", .{res.stdout});
-            }
-
-            if (res.stderr.len != 0) {
-                try stdout.interface.print("{s}\n", .{res.stderr});
-            }
+            _ = try child.wait(io);
         }
     }
 }
