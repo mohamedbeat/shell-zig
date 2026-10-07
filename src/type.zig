@@ -8,39 +8,39 @@ pub fn type_command(arg: []const u8, io: std.Io, allocator: std.mem.Allocator, e
         return;
     }
 
-    // find executables later
-    const path = envs.get("PATH") orelse {
-        try stdout.interface.print("PATH is not set\n", .{});
+    // find executables
+    if (resolveBinary(io, allocator, envs, arg)) |full_path| {
+        try stdout.interface.print("{s} is {s}\n", .{ arg, full_path });
         return;
-    };
-    var found_path: ?[]const u8 = null;
-    var paths = std.mem.splitScalar(u8, path, ':');
-    while (paths.next()) |p| {
-        const exec_path = std.fmt.allocPrint(allocator, "{s}/{s}", .{ p, arg }) catch {
-            try stdout.interface.print("Cannot allocate memory for string formating\n", .{});
-            continue;
-        };
+    }
+
+    try stdout.interface.print("{s}: not found\n", .{arg});
+}
+
+pub fn resolveBinary(
+    io: std.Io,
+    allocator: std.mem.Allocator,
+    envs: *std.process.Environ.Map,
+    arg: []const u8,
+) ?[]const u8 {
+    const path = envs.get("PATH") orelse return null;
+
+    var it = std.mem.splitScalar(u8, path, ':');
+    while (it.next()) |dir| {
+        const exec_path = std.fmt.allocPrint(allocator, "{s}/{s}", .{ dir, arg }) catch continue;
+
         const file = std.Io.Dir.openFileAbsolute(io, exec_path, .{}) catch null;
+        const f = file orelse continue;
 
-        if (file) |f| {
-            defer f.close(io);
+        defer f.close(io);
 
-            const stats = file.?.stat(io) catch {
-                continue;
-            };
-
-            if (stats.permissions.toMode() & 0o111 != 0) {
-                found_path = p;
-                break;
-            }
+        const st = f.stat(io) catch continue;
+        if (st.permissions.toMode() & 0o111 != 0) {
+            return exec_path; // full path, not just the dir
         }
+        // exists but not executable — keep searching later dirs
     }
-
-    if (found_path != null) {
-        try stdout.interface.print("{s} is {s}/{s}\n", .{ arg, found_path.?, arg });
-    } else {
-        try stdout.interface.print("{s}: not found\n", .{arg});
-    }
+    return null;
 }
 
 pub fn find_builtin(command: []const u8) bool {

@@ -25,7 +25,32 @@ pub fn main(init: std.process.Init) !void {
             const arg = command.?[5..];
             try typ_command.type_command(arg, io, allocator, envs, &stdout);
         } else {
-            try stdout.interface.print("{s}: command not found\n", .{command.?});
+            // find binary
+            var cmd_it = std.mem.tokenizeScalar(u8, command.?, ' ');
+            const binary = cmd_it.next();
+            const rest = cmd_it.rest();
+            if (binary == null) {
+                continue;
+            }
+
+            const path = typ_command.resolveBinary(io, allocator, envs, binary.?) orelse {
+                try stdout.interface.print("{s}: command not found\n", .{binary.?});
+                continue;
+            };
+
+            // execute it
+            const res = std.process.run(allocator, io, .{ .argv = &.{ path, rest } }) catch |e| {
+                try stdout.interface.print("Failed to run {s}: {s} \n", .{ binary.?, @errorName(e) });
+                return;
+            };
+
+            if (res.stdout.len != 0) {
+                try stdout.interface.print("{s}\n", .{res.stdout});
+            }
+
+            if (res.stderr.len != 0) {
+                try stdout.interface.print("{s}\n", .{res.stderr});
+            }
         }
     }
 }
