@@ -13,6 +13,10 @@ pub fn main(init: std.process.Init) !void {
             break;
         }
 
-        try stdout.interface.print("{s}: command not found\n", .{command.?});
+        if (std.mem.startsWith(u8, command.?, "echo ")) {
+            try stdout.interface.print("{s}\n", .{command.?[5..]});
+        } else {
+            try stdout.interface.print("{s}: command not found\n", .{command.?});
+        }
     }
 }
