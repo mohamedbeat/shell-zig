@@ -11,11 +11,11 @@ pub fn run(ctx: *Context, args: []const []const u8) !RunResult {
 
     std.process.setCurrentPath(ctx.io, args[0]) catch |e| {
         const msg = switch (e) {
-            error.FileNotFound => "no such file or directory",
-            error.NotDir => "not a directory",
-            error.AccessDenied => "permission denied",
-            error.NameTooLong => "file name too long",
-            else => "unknown error",
+            error.FileNotFound => "No such file or directory",
+            error.NotDir => "Not a directory",
+            error.AccessDenied => "Permission denied",
+            error.NameTooLong => "File name too long",
+            else => "Unknown error",
         };
         try ctx.stdout.interface.print("cd: {s}: {s}\n", .{ args[0], msg });
         return .@"continue";
