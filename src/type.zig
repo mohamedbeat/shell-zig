@@ -44,7 +44,7 @@ pub fn resolveBinary(
 }
 
 pub fn find_builtin(command: []const u8) bool {
-    const builtins = &[_][]const u8{ "type", "echo", "exit" };
+    const builtins = &[_][]const u8{ "type", "echo", "exit", "pwd" };
     for (builtins) |item| {
         if (std.mem.eql(u8, item, command)) {
             return true;

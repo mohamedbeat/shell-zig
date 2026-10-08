@@ -1,4 +1,5 @@
 const std = @import("std");
+const pwd = @import("builtins/pwd.zig");
 const typ_command = @import("type.zig");
 
 pub fn main(init: std.process.Init) !void {
@@ -17,6 +18,11 @@ pub fn main(init: std.process.Init) !void {
 
         if (std.mem.eql(u8, command.?, "exit")) {
             break;
+        }
+        if (std.mem.eql(u8, command.?, "pwd")) {
+            const p = try pwd.pwd(io);
+            try stdout.interface.print("{s}\n", .{p});
+            continue;
         }
 
         if (std.mem.startsWith(u8, command.?, "echo ")) {
