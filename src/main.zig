@@ -33,13 +33,13 @@ pub fn main(init: std.process.Init) !void {
             try builtin.run(&ctx, args.items)
         else blk: {
             // find binary
-            const full_path = registry.resolveBinary(io, allocator, envs, name) orelse {
+            _ = registry.resolveBinary(io, allocator, envs, name) orelse {
                 try stdout.interface.print("{s}: command not found\n", .{name});
                 break :blk .@"continue";
             };
 
             var argv: std.ArrayList([]const u8) = .empty;
-            try argv.append(allocator, full_path);
+            try argv.append(allocator, name);
             try argv.appendSlice(allocator, args.items);
 
             var child = std.process.spawn(io, .{ .argv = argv.items }) catch |e| {
