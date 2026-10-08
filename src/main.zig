@@ -1,6 +1,5 @@
 const std = @import("std");
 const registry = @import("registry.zig");
-const pwd = @import("builtins/pwd.zig");
 
 pub fn main(init: std.process.Init) !void {
     const io = init.io;
