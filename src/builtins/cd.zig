@@ -3,7 +3,7 @@ const registry = @import("../registry.zig");
 const Context = registry.Context;
 const RunResult = registry.RunResult;
 
-pub fn run(ctx: *Context, args: []const []const u8) !RunResult {
+pub fn run(allocator: std.mem.Allocator, io: std.Io, ctx: *Context, args: []const []const u8) !RunResult {
     // HOME fetched exactly once. Fail here or not at all.
     const home = ctx.envs.get("HOME") orelse {
         try ctx.stdout.interface.print("cd: HOME not set\n", .{});
@@ -13,9 +13,9 @@ pub fn run(ctx: *Context, args: []const []const u8) !RunResult {
     const target = if (args.len == 0)
         home
     else
-        try expand_tilde(ctx.allocator, home, args[0]);
+        try expand_tilde(allocator, home, args[0]);
 
-    std.process.setCurrentPath(ctx.io, target) catch |e| {
+    std.process.setCurrentPath(io, target) catch |e| {
         const msg = switch (e) {
             error.FileNotFound => "No such file or directory",
             error.NotDir => "Not a directory",
@@ -28,8 +28,8 @@ pub fn run(ctx: *Context, args: []const []const u8) !RunResult {
     };
 
     var buf: [std.fs.max_path_bytes]u8 = undefined;
-    const n = try std.process.currentPath(ctx.io, &buf);
-    ctx.cwd = try ctx.allocator.dupe(u8, buf[0..n]);
+    const n = try std.process.currentPath(io, &buf);
+    ctx.cwd = try allocator.dupe(u8, buf[0..n]);
     return .@"continue";
 }
 

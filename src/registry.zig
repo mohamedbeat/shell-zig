@@ -2,8 +2,6 @@ const std = @import("std");
 
 /// Shared state every builtin receives. Keeps builtin signatures uniform.
 pub const Context = struct {
-    io: std.Io,
-    allocator: std.mem.Allocator,
     envs: *std.process.Environ.Map,
     stdout: *std.Io.File.Writer,
     cwd: []const u8,
@@ -14,7 +12,7 @@ pub const RunResult = enum { @"continue", exit };
 
 pub const Builtin = struct {
     name: []const u8,
-    run: *const fn (ctx: *Context, args: []const []const u8) anyerror!RunResult,
+    run: *const fn (allocator: std.mem.Allocator, io: std.Io, ctx: *Context, args: []const []const u8) anyerror!RunResult,
 };
 
 const pwd = @import("builtins/pwd.zig");
@@ -63,4 +61,3 @@ pub fn resolveBinary(
     }
     return null;
 }
-
