@@ -57,23 +57,46 @@ fn tokenize(allocator: std.mem.Allocator, rest: []const u8) ![][]const u8 {
     var arg_buff: std.ArrayList(u8) = .empty;
 
     var in_squotes = false;
-    for (rest) |c| {
-        if (c == '\'') {
-            in_squotes = !in_squotes;
-            continue;
-        }
+    var in_dquotes = false;
+    var arg_dirty = false;
 
-        if (!in_squotes and c == ' ') {
-            if (arg_buff.items.len > 0) {
-                try args_buff.append(allocator, arg_buff.items);
-                arg_buff = .empty;
+    for (rest) |c| {
+        if (in_squotes) {
+            if (c == '\'') {
+                in_squotes = false;
+            } else {
+                try arg_buff.append(allocator, c);
             }
-            continue;
+        } else if (in_dquotes) {
+            if (c == '"') {
+                in_dquotes = false;
+            } else {
+                // whitespace and other special chars are literal inside double quotes
+                try arg_buff.append(allocator, c);
+            }
+        } else {
+            switch (c) {
+                '"' => {
+                    in_dquotes = true;
+                    arg_dirty = true;
+                },
+                '\'' => {
+                    in_squotes = true;
+                    arg_dirty = true;
+                },
+                ' ', '\t' => {
+                    if (arg_dirty or arg_buff.items.len > 0) {
+                        try args_buff.append(allocator, arg_buff.items);
+                        arg_buff = .empty;
+                        arg_dirty = false;
+                    }
+                },
+                else => try arg_buff.append(allocator, c),
+            }
         }
-        try arg_buff.append(allocator, c);
     }
 
-    if (arg_buff.items.len > 0) {
+    if (arg_dirty or arg_buff.items.len > 0) {
         try args_buff.append(allocator, arg_buff.items);
     }
 
