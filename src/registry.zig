@@ -4,7 +4,6 @@ const std = @import("std");
 pub const Context = struct {
     envs: *std.process.Environ.Map,
     stdout: *std.Io.File.Writer,
-    cwd: []const u8,
 };
 
 /// What the shell loop should do after a builtin finishes.

@@ -27,9 +27,6 @@ pub fn run(allocator: std.mem.Allocator, io: std.Io, ctx: *Context, args: []cons
         return .@"continue";
     };
 
-    var buf: [std.fs.max_path_bytes]u8 = undefined;
-    const n = try std.process.currentPath(io, &buf);
-    ctx.cwd = try allocator.dupe(u8, buf[0..n]);
     return .@"continue";
 }
 

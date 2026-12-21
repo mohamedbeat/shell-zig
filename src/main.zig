@@ -1,5 +1,6 @@
 const std = @import("std");
 const registry = @import("registry.zig");
+const redirect = @import("redirect.zig");
 
 pub fn main(init: std.process.Init) !void {
     const io = init.io;
@@ -10,12 +11,9 @@ pub fn main(init: std.process.Init) !void {
     var stdin = std.Io.File.stdin().readerStreaming(init.io, &stdin_buf);
     const envs = init.environ_map;
 
-    var cwd: [std.fs.max_path_bytes]u8 = undefined;
-    const n = try std.process.currentPath(io, &cwd);
+    var ctx = registry.Context{ .envs = envs, .stdout = &stdout };
 
-    var ctx = registry.Context{ .envs = envs, .stdout = &stdout, .cwd = "" };
-    ctx.cwd = cwd[0..n];
-
+    // shell loop
     while (true) {
         try stdout.interface.print("$ ", .{});
 
@@ -26,8 +24,13 @@ pub fn main(init: std.process.Init) !void {
         const rest = it.rest();
         const args = try tokenize(allocator, rest);
 
+        const parsedCommand = redirect.parseRedirects(allocator, args) catch |e| {
+            try stdout.interface.print("Failed to run {s}: {s}\n", .{ name, @errorName(e) });
+            continue;
+        };
+
         const result: registry.RunResult = if (registry.lookup(name)) |builtin|
-            try builtin.run(allocator, io, &ctx, args)
+            try builtin.run(allocator, io, &ctx, parsedCommand.args)
         else blk: {
             // find binary
             _ = registry.resolveBinary(io, allocator, envs, name) orelse {
@@ -37,17 +40,47 @@ pub fn main(init: std.process.Init) !void {
 
             var argv: std.ArrayList([]const u8) = .empty;
             try argv.append(allocator, name);
-            try argv.appendSlice(allocator, args);
+            try argv.appendSlice(allocator, parsedCommand.args);
 
-            var child = std.process.spawn(io, .{ .argv = argv.items }) catch |e| {
+            var opts: std.process.SpawnOptions = .{ .argv = argv.items };
+            var out_file: ?std.Io.File = null;
+            var err_file: ?std.Io.File = null;
+            defer {
+                if (out_file) |f| {
+                    f.close(io);
+                }
+                if (err_file) |f| {
+                    f.close(io);
+                }
+            }
+
+            if (parsedCommand.out) |r| {
+                out_file = redirect.open(io, r) catch |e| {
+                    try stdout.interface.print("Failed to open file {s}: {s}\n", .{ r.path, @errorName(e) });
+                    break :blk .@"continue";
+                };
+                opts.stdout = .{ .file = out_file.? };
+            }
+            if (parsedCommand.err) |r| {
+                err_file = redirect.open(io, r) catch |e| {
+                    try stdout.interface.print("Failed to open file {s}: {s}\n", .{ r.path, @errorName(e) });
+                    break :blk .@"continue";
+                };
+                opts.stderr = .{ .file = err_file.? };
+            }
+
+            var child = std.process.spawn(io, opts) catch |e| {
                 try stdout.interface.print("Failed to run {s}: {s}\n", .{ name, @errorName(e) });
                 break :blk .@"continue";
             };
             _ = try child.wait(io);
+
             break :blk .@"continue";
         };
 
+        // free after finishing command buitin or binary
         if (result == .exit) break;
+        _ = arena.reset(.retain_capacity);
     }
 }
 
