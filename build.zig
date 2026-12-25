@@ -2,13 +2,16 @@ const std = @import("std");
 
 // Learn more about this file here: https://ziglang.org/learn/build-system
 pub fn build(b: *std.Build) void {
-    const exe = b.addExecutable(.{
+    var exe = b.addExecutable(.{
         .name = "main",
         .root_module = b.createModule(.{
             .root_source_file = b.path("src/main.zig"),
             .target = b.graph.host,
         }),
     });
+
+    exe.root_module.link_libc = true;
+    exe.root_module.linkSystemLibrary("readline", .{});
 
     // This declares intent for the executable to be installed into the
     // standard location when the user invokes the "install" step (the default

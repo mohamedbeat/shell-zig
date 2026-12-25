@@ -10,7 +10,7 @@ pub const Context = struct {
 pub const RunResult = enum { @"continue", exit };
 
 pub const Builtin = struct {
-    name: []const u8,
+    name: [:0]const u8,
     run: *const fn (allocator: std.mem.Allocator, io: std.Io, ctx: *Context, args: []const []const u8) anyerror!RunResult,
 };
 

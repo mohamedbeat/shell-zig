@@ -1,23 +1,29 @@
 const std = @import("std");
 const registry = @import("registry.zig");
 const redirect = @import("redirect.zig");
+const compeletion = @import("completion.zig");
 
 pub fn main(init: std.process.Init) !void {
     const io = init.io;
     const arena = init.arena;
     const allocator = arena.allocator();
     var stdout = std.Io.File.stdout().writer(init.io, &.{});
-    var stdin_buf: [4096]u8 = undefined;
-    var stdin = std.Io.File.stdin().readerStreaming(init.io, &stdin_buf);
+    // var stdin_buf: [4096]u8 = undefined;
+    // var stdin = std.Io.File.stdin().readerStreaming(init.io, &stdin_buf);
     const envs = init.environ_map;
 
     var ctx = registry.Context{ .envs = envs, .stdout = &stdout };
+    compeletion.init(allocator, io, envs);
+
+    compeletion.rl_attempted_completion_function = compeletion.completer;
 
     // shell loop
     while (true) {
-        try stdout.interface.print("$ ", .{});
+        // try stdout.interface.print("$ ", .{});
 
-        const line = (try stdin.interface.takeDelimiter('\n')) orelse break;
+        const linePtr = compeletion.readline("$ ") orelse break;
+        defer std.c.free(linePtr);
+        const line = std.mem.span(linePtr);
 
         var it = std.mem.tokenizeScalar(u8, line, ' ');
         const name = it.next() orelse continue;
