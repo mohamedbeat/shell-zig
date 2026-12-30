@@ -35,9 +35,54 @@ pub fn main(init: std.process.Init) !void {
             continue;
         };
 
-        const result: registry.RunResult = if (registry.lookup(name)) |builtin|
-            try builtin.run(allocator, io, &ctx, parsedCommand.args)
-        else blk: {
+        const result: registry.RunResult = if (registry.lookup(name)) |builtin| builtin_blk: {
+            // Builtins run in-process, so redirection swaps ctx.stdout to a writer
+            // over the redirected file for the duration of the call.
+            var out_file: ?std.Io.File = null;
+            var err_file: ?std.Io.File = null;
+            defer {
+                if (out_file) |f| {
+                    f.close(io);
+                }
+                if (err_file) |f| {
+                    f.close(io);
+                }
+            }
+
+            // Acquire every redirect file first; swap state only once all opened.
+            if (parsedCommand.out) |r| {
+                out_file = redirect.open(io, r) catch |e| {
+                    try stdout.interface.print("Failed to open file {s}: {s}\n", .{ r.path, @errorName(e) });
+                    break :builtin_blk .@"continue";
+                };
+            }
+            if (parsedCommand.err) |r| {
+                err_file = redirect.open(io, r) catch |e| {
+                    try stdout.interface.print("Failed to open file {s}: {s}\n", .{ r.path, @errorName(e) });
+                    break :builtin_blk .@"continue";
+                };
+            }
+
+            const saved_stdout = ctx.stdout;
+            var redirected_writer: std.Io.File.Writer = undefined;
+            if (out_file) |f| {
+                // Streaming writer: writes follow the shared fd position, which
+                // redirect.open already moved to EOF for append redirections.
+                // A positional writer would pwrite at its own cached pos (0).
+                redirected_writer = f.writerStreaming(io, &.{});
+                ctx.stdout = &redirected_writer;
+            }
+
+            const run_result: registry.RunResult = builtin.run(allocator, io, &ctx, parsedCommand.args) catch |e| on_err: {
+                // Restore before reporting so the failure lands on the real terminal.
+                ctx.stdout = saved_stdout;
+                try stdout.interface.print("Failed to run {s}: {s}\n", .{ name, @errorName(e) });
+                break :on_err .@"continue";
+            };
+
+            ctx.stdout = saved_stdout;
+            break :builtin_blk run_result;
+        } else blk: {
             // find binary
             _ = registry.resolveBinary(io, allocator, envs, name) orelse {
                 try stdout.interface.print("{s}: command not found\n", .{name});

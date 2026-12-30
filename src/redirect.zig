@@ -82,7 +82,10 @@ pub fn open(io: std.Io, r: Redirection) !std.Io.File {
     });
 
     if (r.append) {
-        var w = f.writer(io, &.{});
+        // Streaming mode: seekTo performs a real lseek on the fd. A positional
+        // writer only advances its own cached pos, so the fd would stay at 0
+        // and every ">>" write would overwrite the file from the start.
+        var w = f.writerStreaming(io, &.{});
         const st = try f.stat(io);
         try w.seekTo(st.size);
     }
