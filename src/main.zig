@@ -84,16 +84,16 @@ pub fn main(init: std.process.Init) !void {
             break :builtin_blk run_result;
         } else blk: {
             // find binary
-            _ = registry.resolveBinary(io, allocator, envs, name) orelse {
+            const resolved_path = registry.resolveBinary(io, allocator, envs, name) orelse {
                 try stdout.interface.print("{s}: command not found\n", .{name});
                 break :blk .@"continue";
             };
 
             var argv: std.ArrayList([]const u8) = .empty;
-            try argv.append(allocator, name);
+            try argv.append(allocator, resolved_path);
             try argv.appendSlice(allocator, parsedCommand.args);
 
-            var opts: std.process.SpawnOptions = .{ .argv = argv.items };
+            var opts: std.process.SpawnOptions = .{ .argv = argv.items, .exe = .detect };
             var out_file: ?std.Io.File = null;
             var err_file: ?std.Io.File = null;
             defer {

@@ -41,6 +41,11 @@ pub fn resolveBinary(
     envs: *std.process.Environ.Map,
     arg: []const u8,
 ) ?[]const u8 {
+    if (std.mem.containsAtLeast(u8, arg, 1, "/")) {
+        const path = resolvePath(allocator, io, arg) catch null;
+        return path;
+    }
+
     const path = envs.get("PATH") orelse return null;
 
     var it = std.mem.splitScalar(u8, path, ':');
@@ -59,4 +64,9 @@ pub fn resolveBinary(
         // exists but not executable — keep searching later dirs
     }
     return null;
+}
+
+fn resolvePath(allocator: std.mem.Allocator, io: std.Io, path: []const u8) ![]const u8 {
+    if (std.fs.path.isAbsolute(path)) return path;
+    return std.Io.Dir.cwd().realPathFileAlloc(io, path, allocator);
 }
