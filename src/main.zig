@@ -84,7 +84,10 @@ pub fn main(init: std.process.Init) !void {
             break :builtin_blk run_result;
         } else blk: {
             // find binary
-            const resolved_path = registry.resolveBinary(io, allocator, envs, name) orelse {
+            const resolved_path = registry.resolveBinary(io, allocator, envs, name) catch |e| {
+                try stdout.interface.print("Failed to run {s}: {s}\n", .{ name, @errorName(e) });
+                break :blk .@"continue";
+            } orelse {
                 try stdout.interface.print("{s}: command not found\n", .{name});
                 break :blk .@"continue";
             };

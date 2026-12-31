@@ -11,7 +11,7 @@ pub fn run(allocator: std.mem.Allocator, io: std.Io, ctx: *Context, args: []cons
         return .@"continue";
     }
 
-    if (registry.resolveBinary(io, allocator, ctx.envs, arg)) |full_path| {
+    if (try registry.resolveBinary(io, allocator, ctx.envs, arg)) |full_path| {
         try ctx.stdout.interface.print("{s} is {s}\n", .{ arg, full_path });
         return .@"continue";
     }

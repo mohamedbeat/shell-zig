@@ -40,9 +40,13 @@ pub fn resolveBinary(
     allocator: std.mem.Allocator,
     envs: *std.process.Environ.Map,
     arg: []const u8,
-) ?[]const u8 {
+) !?[]const u8 {
     if (std.mem.containsAtLeast(u8, arg, 1, "/")) {
-        const path = resolvePath(allocator, io, arg) catch null;
+        const path = try resolvePath(allocator, io, arg);
+        const isExe = try openAndCheckIfExec(io, path);
+        if (!isExe) {
+            return error.PermissionDenied;
+        }
         return path;
     }
 
@@ -51,22 +55,28 @@ pub fn resolveBinary(
     var it = std.mem.splitScalar(u8, path, ':');
     while (it.next()) |dir| {
         const exec_path = std.fmt.allocPrint(allocator, "{s}/{s}", .{ dir, arg }) catch continue;
-
-        const file = std.Io.Dir.openFileAbsolute(io, exec_path, .{}) catch null;
-        const f = file orelse continue;
-
-        defer f.close(io);
-
-        const st = f.stat(io) catch continue;
-        if (st.permissions.toMode() & 0o111 != 0) {
-            return exec_path; // full path, not just the dir
+        const isExe = openAndCheckIfExec(io, exec_path) catch continue;
+        if (!isExe) {
+            return error.PermissionDenied;
         }
-        // exists but not executable — keep searching later dirs
+        return exec_path;
     }
+
+    // no command found
     return null;
 }
 
 fn resolvePath(allocator: std.mem.Allocator, io: std.Io, path: []const u8) ![]const u8 {
     if (std.fs.path.isAbsolute(path)) return path;
     return std.Io.Dir.cwd().realPathFileAlloc(io, path, allocator);
+}
+
+fn openAndCheckIfExec(io: std.Io, exec_path: []const u8) !bool {
+    const f = try std.Io.Dir.openFileAbsolute(io, exec_path, .{});
+    defer f.close(io);
+    const st = try f.stat(io);
+    return st.permissions.toMode() & 0o111 != 0;
+    // if (st.permissions.toMode() & 0o111 != 0) {
+    //     return exec_path; // full path, not just the dir
+    // }
 }
