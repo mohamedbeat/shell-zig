@@ -19,9 +19,10 @@ const echo = @import("builtins/echo.zig");
 const exit_cmd = @import("builtins/exit.zig");
 const type_cmd = @import("builtins/type.zig");
 const cd = @import("builtins/cd.zig");
+const jobs = @import("builtins/jobs.zig");
 
 /// Single source of truth for builtin names. Add a builtin here + its file.
-pub const builtins = [_]Builtin{ .{ .name = "exit", .run = exit_cmd.run }, .{ .name = "echo", .run = echo.run }, .{ .name = "pwd", .run = pwd.run }, .{ .name = "type", .run = type_cmd.run }, .{ .name = "cd", .run = cd.run } };
+pub const builtins = [_]Builtin{ .{ .name = "exit", .run = exit_cmd.run }, .{ .name = "echo", .run = echo.run }, .{ .name = "pwd", .run = pwd.run }, .{ .name = "type", .run = type_cmd.run }, .{ .name = "cd", .run = cd.run }, .{ .name = "jobs", .run = jobs.run } };
 
 pub fn lookup(name: []const u8) ?*const Builtin {
     for (&builtins) |*b| {

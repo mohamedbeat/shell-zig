@@ -1,12 +1,12 @@
 const std = @import("std");
 
 const Fd = enum { out, err };
-const Redirection = struct {
+pub const Redirection = struct {
     append: bool,
     path: []const u8,
 };
 
-const ParsedCommand = struct {
+pub const ParsedCommand = struct {
     args: [][]const u8,
     out: ?Redirection,
     err: ?Redirection,
